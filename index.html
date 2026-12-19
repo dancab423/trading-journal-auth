@@ -4,9 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Personal Trading Journal — Sign In</title>
-
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-
   <style>
     body {
       margin: 0;
@@ -17,7 +15,6 @@
       color: white;
       font-family: Arial, sans-serif;
     }
-
     .card {
       width: min(360px, 85%);
       padding: 36px 24px;
@@ -25,36 +22,17 @@
       background: #1f2937;
       border-radius: 16px;
     }
-
-    h2 {
-      margin-bottom: 12px;
-    }
-
-    p {
-      color: #cbd5e1;
-      font-size: 14px;
-      margin-bottom: 28px;
-    }
-
-    #button-container {
-      display: flex;
-      justify-content: center;
-    }
-
-    #status {
-      margin-top: 20px;
-      font-size: 13px;
-    }
+    h2 { margin-bottom: 12px; }
+    p { color: #cbd5e1; font-size: 14px; margin-bottom: 28px; }
+    #button-container { display: flex; justify-content: center; }
+    #status { margin-top: 20px; font-size: 13px; color: #cbd5e1; }
   </style>
 </head>
-
 <body>
   <div class="card">
     <h2>Personal Trading Journal</h2>
     <p>Sign in using your authorized Google account.</p>
-
     <div id="button-container"></div>
-
     <div id="status">Loading Google Sign-In...</div>
   </div>
 
@@ -66,23 +44,44 @@
       document.getElementById("status").textContent = message;
     }
 
+    function getTrustedReturnOrigin() {
+      const params = new URLSearchParams(window.location.search);
+      const origin = params.get("returnOrigin");
+      if (!origin) return null;
+
+      let parsed;
+      try { parsed = new URL(origin); }
+      catch (_) { return null; }
+
+      // Apps Script HTML-service sandbox frames use a generated
+      // script.googleusercontent.com origin. Allow only HTTPS origins
+      // matching that exact host family (or the stable script.google.com host).
+      const validHost =
+        parsed.protocol === "https:" &&
+        (parsed.hostname === "script.google.com" ||
+         /^[a-z0-9-]+-script\.googleusercontent\.com$/i.test(parsed.hostname)) &&
+        parsed.origin === origin;
+
+      return validHost ? parsed.origin : null;
+    }
+
     function handleCredentialResponse(response) {
       if (!response || !response.credential) {
         updateStatus("Google authentication failed.");
         return;
       }
 
-      updateStatus("Authentication successful. Returning to journal...");
-
-      if (!window.opener || window.opener.closed) {
-        updateStatus("Unable to return to the Trading Journal. Please reopen sign-in from the journal.");
+      const returnOrigin = getTrustedReturnOrigin();
+      if (!returnOrigin || !window.opener || window.opener.closed) {
+        updateStatus("Unable to securely return to the Trading Journal. Close this window and reopen sign-in from the journal.");
         return;
       }
 
+      updateStatus("Authentication successful. Returning to journal...");
       window.opener.postMessage({
         type: "TJ_GOOGLE_AUTH_SUCCESS",
         idToken: response.credential
-      }, "*");
+      }, returnOrigin);
 
       setTimeout(() => window.close(), 700);
     }
