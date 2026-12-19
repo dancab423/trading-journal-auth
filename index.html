@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personal Trading Journal — Sign In</title>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #111827;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+
+    .card {
+      width: min(360px, 85%);
+      padding: 36px 24px;
+      text-align: center;
+      background: #1f2937;
+      border-radius: 16px;
+    }
+
+    h2 {
+      margin-bottom: 12px;
+    }
+
+    p {
+      color: #cbd5e1;
+      font-size: 14px;
+      margin-bottom: 28px;
+    }
+
+    #button-container {
+      display: flex;
+      justify-content: center;
+    }
+
+    #status {
+      margin-top: 20px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <h2>Personal Trading Journal</h2>
+    <p>Sign in using your authorized Google account.</p>
+
+    <div id="button-container"></div>
+
+    <div id="status">Loading Google Sign-In...</div>
+  </div>
+
+  <script>
+    const CLIENT_ID =
+      "391795704314-82jn2ssbkob0fb4q2dftc6k8ne0hsn5h.apps.googleusercontent.com";
+
+    function updateStatus(message) {
+      document.getElementById("status").textContent = message;
+    }
+
+    function handleCredentialResponse(response) {
+      if (!response || !response.credential) {
+        updateStatus("Google authentication failed.");
+        return;
+      }
+
+      updateStatus("Authentication successful. Returning to journal...");
+
+      if (!window.opener || window.opener.closed) {
+        updateStatus("Unable to return to the Trading Journal. Please reopen sign-in from the journal.");
+        return;
+      }
+
+      window.opener.postMessage({
+        type: "TJ_GOOGLE_AUTH_SUCCESS",
+        idToken: response.credential
+      }, "*");
+
+      setTimeout(() => window.close(), 700);
+    }
+
+    window.addEventListener("load", function () {
+      if (!window.google || !google.accounts || !google.accounts.id) {
+        updateStatus("Google Sign-In could not load. Check your browser settings.");
+        return;
+      }
+
+      google.accounts.id.initialize({
+        client_id: CLIENT_ID,
+        callback: handleCredentialResponse,
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+
+      google.accounts.id.renderButton(
+        document.getElementById("button-container"),
+        {
+          theme: "outline",
+          size: "large",
+          shape: "rectangular",
+          text: "signin_with",
+          width: 280
+        }
+      );
+
+      updateStatus("Ready to sign in.");
+    });
+  </script>
+</body>
+</html>
